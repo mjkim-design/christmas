@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>소원 트리</title>
+<meta name="claude:search" content="크리스마스 소원을 적으면 알록달록한 빛이 되어 트리에 걸리는 인터랙티브 페이지. 첫 화면에서 소원을 적으면 흩어진 빛이 모여 노란 입체 별과 파스텔 초록 이파리의 3D 트리가 된다. 카메라를 켜면 내 모습이 배경이 되고, 박수를 치거나 손을 모으면 폭죽이 터지고 한 손을 들면 흰 빛이 눈처럼 내린다. 검은 배경, 유리 같은 버튼. Christmas wish tree, hand gesture, 위시 월.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#000;color:#fff;font:500 16px/1.5 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
+button,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
+/* 유리: 뒤의 빛을 흐리게 비추고, 위쪽 모서리에 빛이 맺힌다 */
+.glass{border:1px solid rgba(255,255,255,.28);border-top-color:rgba(255,255,255,.55);background:linear-gradient(160deg,rgba(255,255,255,.24),rgba(255,255,255,.07) 45%,rgba(255,255,255,.13));-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:inset 0 1px 1px rgba(255,255,255,.35),inset 0 -10px 20px rgba(255,255,255,.05),0 8px 30px rgba(0,0,0,.28)}
+button.glass{cursor:pointer;min-height:48px;padding:0 20px;border-radius:99px;font-weight:600;white-space:nowrap;text-shadow:0 1px 6px rgba(0,0,0,.45);transition:background-color .25s,transform .2s}
+button.glass:hover{background-color:rgba(255,255,255,.16)}
+button.glass:active{transform:scale(.96)}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#c.drag{cursor:grabbing}#c.over{cursor:pointer}
+video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="intro writing">
+<canvas id="c" role="img" aria-label="노란 빛의 입체 별과 파스텔 초록 빛의 이파리로 된 크리스마스트리"></canvas>
+<video id="v" playsinline muted aria-hidden="true"></video>
+
+<style>
+#write{position:fixed;inset:0;overflow-y:auto;display:grid;z-index:2;opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+.writing #write{opacity:1;visibility:visible;transition:opacity .35s}
+.sheet{margin:auto;width:min(560px,calc(100% - 32px));border-radius:32px;padding:32px 24px 24px;text-align:center}
+h1{font-size:clamp(23px,3.6vw,30px);font-weight:600;line-height:1.3;letter-spacing:-.025em;margin:0;text-wrap:balance;text-shadow:0 2px 16px rgba(0,0,0,.6)}
+.field{border-radius:22px;margin-top:22px;padding:16px 18px 6px;background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.3)}
+textarea{display:block;width:100%;border:0;background:none;text-align:center;font-size:clamp(19px,2.8vw,24px);line-height:1.4;letter-spacing:-.02em;padding:4px 0;resize:none;overflow:hidden}
+#wish:focus{outline:0}.field:focus-within{border-color:#fff}
+textarea::placeholder{color:rgba(255,255,255,.75)}
+.meta{display:flex;justify-content:space-between;font-size:14px;color:rgba(255,255,255,.85);min-height:28px}
+#msg{color:#ffe9a3;font-weight:600}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding-top:20px}
+/* 첫 화면: 유리 판 없이 흩어진 빛 위에 질문이 먼저 뜨고, 이어서 입력창이 나타난다 */
+body:not(.intro) .first{display:none}
+.intro #cancel{display:none}
+#skip{position:fixed;top:16px;right:16px}
+.intro .sheet{width:min(680px,calc(100% - 32px));padding:80px 0 40px;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.intro h1{font-size:clamp(29px,5vw,46px);animation:up 1.4s both}
+.intro .field,.intro .row,.intro #skip{animation:up 1s 1.5s both}
+.intro .field{margin-top:34px;border-radius:28px;background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.06) 45%,rgba(255,255,255,.11));-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6)}
+@keyframes up{from{opacity:0;transform:translateY(10px)}}
+</style>
+<section id="write" role="dialog" aria-modal="true" aria-labelledby="q">
+  <div class="sheet glass">
+    <h1 id="q"><span class="first">올해 크리스마스,<br></span>어떤 소원을 빌고 싶나요?</h1>
+    <div class="field">
+      <textarea id="wish" rows="1" maxlength="60" placeholder="소원을 적어주세요" aria-label="소원"></textarea>
+      <div class="meta"><span id="msg" role="alert"></span><span id="len">0/60</span></div>
+    </div>
+    <div class="row"><button id="ok" class="glass" type="button">트리에 걸기</button><button class="glass cam first" type="button">카메라 켜기</button><button id="cancel" class="glass" type="button">닫기</button></div>
+  </div>
+  <button id="skip" class="glass first" type="button">트리 보러 가기</button>
+</section>
+
+<style>
+.main{transition:opacity .4s}
+.writing .main{opacity:0;pointer-events:none;visibility:hidden}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px 18px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;pointer-events:none}
+#bar button{pointer-events:auto}
+#hint{flex-basis:100%;text-align:center;font-size:15px;text-shadow:0 1px 8px #000;padding-bottom:4px}
+#tip{position:fixed;left:0;top:0;max-width:min(280px,80vw);border-radius:16px;padding:8px 14px;font-size:15px;line-height:1.4;pointer-events:none;opacity:0;transition:opacity .15s;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+#tip.on{opacity:1}
+#read{position:fixed;left:50%;transform:translate(-50%,-50%) scale(.9);width:min(400px,calc(100vw - 40px));border-radius:32px;padding:34px 26px 24px;text-align:center;opacity:0;visibility:hidden;transition:opacity .25s,transform .25s,visibility 0s .25s}
+#read.on{opacity:1;visibility:visible;transform:translate(-50%,-50%);transition:opacity .5s .3s,transform .6s .3s cubic-bezier(.2,.9,.3,1)}
+#read p{margin:0;font-size:clamp(21px,2.6vw,27px);font-weight:600;line-height:1.4;letter-spacing:-.02em;text-wrap:balance;text-shadow:0 1px 12px rgba(0,0,0,.55)}
+#read small{display:block;font-size:14px;margin-top:8px;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+#nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:20px}
+#nav button{min-height:44px;padding:0 16px;font-size:15px}
+#toast{position:fixed;top:88px;left:50%;transform:translate(-50%,-8px);border-radius:99px;padding:10px 20px;font-size:15px;width:max-content;max-width:calc(100vw - 32px);text-align:center;opacity:0;transition:.4s;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:480px){#bar button{padding:0 15px;font-size:15px}}
+</style>
+<div id="tip" class="glass"></div>
+<div id="bar" class="main"><div id="hint" hidden></div><button id="add" class="glass" type="button">소원 적기</button><button class="glass cam" type="button">카메라 켜기</button><button id="boom" class="glass" type="button">폭죽</button><button id="snow" class="glass" type="button">눈</button></div>
+<div id="read" class="glass" aria-live="polite"><p id="rt"></p><small id="rs"></small><div id="nav"><button id="next" class="glass" type="button">다른 소원 보기</button><button id="del" class="glass" type="button" hidden>내 소원 지우기</button><button id="close" class="glass" type="button">닫기</button></div></div>
+<div id="toast" class="glass" role="status"></div>
+
+<script>
+{
+const $=i=>document.getElementById(i), B=document.body, TAU=Math.PI*2;
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v, mix=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2, R=Math.random;
+
+/* ── 아직 비어 있는 빛. 누르면 그 자리에 소원을 적는다 ── */
+const EMPTY=32, SPARE=6; // 처음 개수, 소원이 차도 늘 남겨 두는 개수
+
+/* ── 트리의 형태 (단위: 높이 약 2). 점마다 자리 p, 흩어진 자리 s, 색 c, 크기 r ── */
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const small=Math.min(innerWidth,innerHeight)<560, parts=[], orbs=[];
+const scatter=()=>{const a=rnd()*TAU,z=rnd()*2-1,r=1.7*Math.cbrt(rnd())+.2,q=Math.sqrt(1-z*z);return[r*q*Math.cos(a)*1.4,r*z,r*q*Math.sin(a)]};
+const part=(p,c,r,o)=>parts.push(Object.assign({p,s:scatter(),d:rnd(),k:rnd(),c,r},o));
+const TIER=[[-.8,-.3,.02,.37],[-.42,.14,.12,.58],[.0,.68,.22,.8]];
+const GREEN=[[.36,.9,.52],[.48,.95,.56],[.36,.86,.66],[.68,.94,.46],[.46,.92,.74]]; // 민트, 세이지, 아쿠아, 연두
+for(let i=0,N=small?1900:3200;i<N;i++){
+  const w=rnd(),T=TIER[w<.17?0:w<.46?1:2],t=rnd()<.24?mix(.92,1,rnd()):Math.pow(rnd(),.6),a=rnd()*TAU;
+  const r=mix(T[2],T[3],t)*(rnd()<.75?mix(.86,1,rnd()):Math.sqrt(rnd())*.86);
+  part([Math.cos(a)*r,mix(T[0],T[1],t)+Math.cos(a*9)*.014*t,Math.sin(a)*r],GREEN[rnd()*5|0],mix(.036,.08,rnd()**2),{b:mix(.38,.84,rnd())});
+}
+/* 별: 가운데가 솟은 다섯 꼭짓점 입체. 면마다 법선 nv 를 갖고 있어 도는 각도에 따라 밝은 면과 그늘진 면이 갈린다 */
+const SY=-.94,SR=.215,SD=.1,SV=Array.from({length:10},(_,i)=>{const a=i*Math.PI/5-Math.PI/2,q=i%2?SR*.42:SR;return[Math.cos(a)*q,Math.sin(a)*q]});
+const FACE=SV.map((A,i)=>{const C=SV[(i+1)%10],nx=SD*(C[1]-A[1]),ny=-SD*(C[0]-A[0]),nz=A[0]*C[1]-A[1]*C[0],l=Math.hypot(nx,ny,nz)*Math.sign(nz);return[nx/l,ny/l,nz/l]});
+for(let i=0,N=small?640:960;i<N;i++){
+  const e=rnd()*10|0,A=SV[e],C=SV[(e+1)%10],f=rnd()<.5?1:-1,v=FACE[e],m=rnd();
+  let u=rnd(),q=Math.sqrt(rnd()),edge=0;
+  if(m<.07){q=1;edge=.5}else if(m<.13&&!(e%2)){u=0;q=rnd();edge=.5} // 윤곽과 능선은 살짝만 짚어 준다
+  const j=()=>(rnd()+rnd()-1)*.012; // 자리를 조금씩 흩뜨려 선이 아니라 빛무리로 보이게
+  part([mix(A[0],C[0],u)*q+j(),mix(A[1],C[1],u)*q+j(),SD*(1-q)*f+j()],[1,.86,.5],mix(.022,.056,rnd()**1.6),{b:mix(.45,.95,rnd()),star:1,nv:[v[0],v[1],v[2]*f],edge});
+}
+// 소원 빛: 분홍, 하늘, 살구, 보라, 노랑, 산호, 파랑, 자홍. 이웃한 소원끼리 색이 겹치지 않는 순서
+const WISH=[[1,.4,.66],[.34,.76,1],[1,.62,.3],[.68,.48,1],[1,.86,.34],[1,.42,.4],[.42,.56,1],[.96,.46,.96]];
+const halton=(i,b)=>{let f=1,r=0;while(i){f/=b;r+=f*(i%b);i=i/b|0}return r};
+function orb(i){
+  while(orbs.length<=i){
+    const n=orbs.length,u=halton(n+1,2),w=halton(n+1,3),T=TIER[w<.17?0:w<.47?1:2],t=mix(.18,.97,Math.pow(u,.7)),a=n*2.39996+.4,r=mix(T[2],T[3],t)*1.02;
+    orbs.push({p:[Math.cos(a)*r,mix(T[0],T[1],t),Math.sin(a)*r],s:scatter(),d:rnd(),k:rnd(),c:WISH[n%WISH.length],r:mix(.18,.28,rnd()),b:1,orb:1,f:0,h:0,glow:0});
+  }
+  return orbs[i];
+}
+
+/* ── 소원 데이터: 공유 저장소 + 이 브라우저 ── */
+const KEY='wish-tree-mine';
+let mine=[],remote=[],list=[],focus=null,hover=null;
+try{mine=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(mine))}catch(e){}};
+const okW=w=>w&&typeof w.text==='string'&&w.text&&w.text.length<=60&&Number.isFinite(w.at);
+const isMine=id=>mine.some(m=>m.id===id);
+function sync(){
+  const ids=new Set(remote.map(w=>w.id)), real=remote.concat(mine.filter(w=>okW(w)&&!ids.has(w.id)&&!w.shared)).sort((a,b)=>a.at-b.at);
+  // 고른 자리(slot)가 있으면 그 자리에, 없거나 이미 찼으면 빈자리에 앞에서부터 건다
+  const at=[],rest=[];for(const w of real)Number.isInteger(w.slot)&&w.slot>=0&&w.slot<600&&!at[w.slot]?at[w.slot]=w:rest.push(w);
+  let k=0;for(const w of rest){while(at[k])k++;at[k]=w}
+  const N=Math.max(EMPTY,real.length+SPARE,at.length);
+  list=Array.from({length:N},(_,i)=>at[i]||{id:'e'+i,text:'소원 적기',empty:true});
+  list.forEach((w,i)=>{const o=orb(i);o.w=w;o.i=i;o.mine=isMine(w.id)});
+  if(focus&&!list.some(w=>w.id===focus))setFocus(null);
+  $('next').hidden=real.length<2;
+}
+const dbP=(async()=>{try{
+  const db=window.claude&&claude.use?await claude.use('db'):null; if(!db)return null;
+  db.collection('wishes').orderBy('at','desc').limit(600).onSnapshot(s=>{remote=s.docs.map(d=>Object.assign({},d.data(),{id:d.id})).filter(okW);sync()},()=>{});
+  return db;
+}catch(e){return null}})();
+async function save(w){
+  mine.push(w);keep();sync();
+  const d=await Promise.race([dbP,new Promise(r=>setTimeout(r,10000,null))]);
+  try{if(!d)throw 0;await d.doc('wishes/'+w.id).set({text:w.text,at:w.at,slot:w.slot});w.shared=true;if(!remote.some(r=>r.id===w.id))remote.push({id:w.id,text:w.text,at:w.at,slot:w.slot});keep();sync();return true}catch(e){return false}
+}
+async function remove(id){
+  const w=mine.find(m=>m.id===id);if(!w)return;
+  try{if(w.shared){const d=await dbP;if(!d)throw 0;await d.doc('wishes/'+id).delete()}}catch(e){return toast('지우지 못했어요. 잠시 뒤 다시 눌러주세요.')}
+  mine=mine.filter(m=>m.id!==id);remote=remote.filter(r=>r.id!==id);keep();setFocus(null);sync();toast('소원을 지웠어요');
+}
+
+/* ── 화면 요소 ── */
+let tt;const toast=(t,ms=3600)=>{$('toast').textContent=t;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),ms)};
+let writing=true,intro=true,wave=9,pend=-1,opened=0;
+const fit=()=>{const w=$('wish');w.style.height='auto';w.style.height=w.scrollHeight+'px';$('len').textContent=w.value.length+'/60'};
+$('wish').oninput=()=>{fit();$('msg').textContent=''};
+$('wish').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('ok').click()}};
+function openWrite(slot){setFocus(null);hover=null;pend=Number.isInteger(slot)?slot:-1;opened=performance.now();writing=true;B.classList.add('writing');fit();$('wish').focus();setTimeout(()=>$('wish').focus(),60)}
+function closeWrite(){writing=intro=false;pend=-1;B.classList.remove('writing','intro');$('msg').textContent='';$('wish').blur()}
+$('add').onclick=()=>openWrite();
+$('cancel').onclick=()=>{closeWrite();$('add').focus({preventScroll:true})};
+$('skip').onclick=()=>{closeWrite();setTimeout(()=>$('add').focus({preventScroll:true}),500)};
+$('write').onclick=e=>{if(!intro&&performance.now()-opened>400&&e.target===$('write'))closeWrite()};
+$('ok').onclick=async()=>{
+  const text=$('wish').value.replace(/\s+/g,' ').trim();
+  if(text.length<2)return $('msg').textContent='소원을 조금 더 적어주세요';
+  const w={id:Date.now().toString(36)+R().toString(36).slice(2,8),text,at:Date.now(),slot:pend>=0&&list[pend].empty?pend:list.findIndex(x=>x.empty)};
+  const p=save(w);$('wish').value='';fit();closeWrite();
+  // 방금 쓴 소원이 가운데서 빛으로 태어나, 트리의 제자리로 날아간다
+  setFocus(w.id,true);const o=orbs[list.findIndex(x=>x.id===w.id)];o.f=still?1:.35;
+  setTimeout(()=>{if(focus===w.id)setFocus(null);setTimeout(()=>{o.glow=1;wave=1.1},still?0:1000)},still?1800:3400);
+  const ok=await p;setTimeout(()=>toast(ok?'소원이 트리에 걸렸어요':'소원이 걸렸어요. 지금은 이 브라우저에서만 보여요'),still?0:4300);
+};
+function setFocus(id,born){
+  focus=id;const w=list.find(x=>x.id===id);
+  $('read').classList.toggle('on',!!w);$('tip').classList.remove('on');if(!w)return;
+  $('nav').hidden=!!born;
+  $('rt').textContent=w.text;$('rs').textContent=isMine(id)?'내 소원':'';$('del').hidden=!isMine(id);
+}
+$('next').onclick=()=>{const L=list.filter(w=>!w.empty);if(L.length)setFocus(L[(L.findIndex(w=>w.id===focus)+1)%L.length].id)};
+$('close').onclick=()=>setFocus(null);$('del').onclick=()=>remove(focus);
+addEventListener('keydown',e=>{if(writing){if(e.key==='Escape')closeWrite();return}if(e.key==='Escape')setFocus(null);if(e.key==='ArrowLeft')vel=-.03;if(e.key==='ArrowRight')vel=.03});
+
+/* ── WebGL: 카메라 화면 한 장 + 더하기로 겹치는 빛 점들 ── */
+const cv=$('c'),vid=$('v'),gl=cv.getContext('webgl',{alpha:false,antialias:false,powerPreference:'high-performance'});
+const prog=(vs,fs)=>{const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,'precision mediump float;'+fs]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);gl.attachShader(p,h)}gl.linkProgram(p);return p};
+const MAX=14000,buf=new Float32Array(MAX*7);let n=0,pBg,pPt,bQ,bP,tex,uB,uP;
+function initGL(){
+  pBg=prog('attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}',
+  `varying vec2 v;uniform sampler2D t;uniform vec2 k,sz;uniform vec4 tr;uniform float on;uniform vec3 fl;
+  void main(){vec2 q=vec2(-v.x*k.x,-v.y*k.y)*.5+.5;vec3 c=texture2D(t,q).rgb;float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,.82);
+  vec2 p=(vec2(v.x,-v.y)*.5+.5)*sz-tr.xy;float s=exp(-dot(p/tr.zw,p/tr.zw)*1.3);
+  c*=.62*(1.-.55*s)*(1.-.35*dot(v,v)*.5);
+  gl_FragColor=vec4(c*on*(1.+fl*.55)+fl*.07*(1.-.4*length(v)),1.);}`);
+  pPt=prog('attribute vec3 a;attribute vec4 c;uniform vec2 sz;uniform float d;varying vec4 k;void main(){k=c;gl_Position=vec4(a.x/sz.x*2.-1.,1.-a.y/sz.y*2.,0.,1.);gl_PointSize=a.z*d;}',
+  // 빛: 하얗게 타는 심 + 색이 번지는 헤일로 + 아주 옅은 바깥 번짐
+  `varying vec4 k;void main(){float d=length(gl_PointCoord*2.-1.);if(d>1.)discard;float e=1.-d;
+  float core=exp(-d*d*70.),mid=exp(-d*d*16.),halo=e*e*e*.42;gl_FragColor=vec4(k.rgb*(mid*.85+halo+core)+vec3(core*k.a),1.);}`);
+  bQ=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bQ);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  bP=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bP);gl.bufferData(gl.ARRAY_BUFFER,buf.byteLength,gl.DYNAMIC_DRAW);
+  tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,1,1,0,gl.RGB,gl.UNSIGNED_BYTE,new Uint8Array(3));
+  for(const[a,b]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,b);
+  const U=(p,...a)=>Object.fromEntries(a.map(x=>[x,gl.getUniformLocation(p,x)]));uB=U(pBg,'k','sz','tr','on','fl');uP=U(pPt,'sz','d');
+  gl.disable(gl.DEPTH_TEST);
+}
+if(gl){initGL();cv.addEventListener('webglcontextlost',e=>e.preventDefault());cv.addEventListener('webglcontextrestored',initGL)}
+else toast('이 브라우저에서는 빛을 그릴 수 없어요. 다른 브라우저로 열어주세요.',1e9);
+// 지름 z(px)짜리 빛 하나. w 는 심이 하얗게 타는 정도
+const dot=(X,Y,z,c,a,w)=>{if(a<.012||n>=MAX||X<-z||Y<-z||X>W+z||Y>H+z)return;const i=n++*7;buf[i]=X;buf[i+1]=Y;buf[i+2]=z;buf[i+3]=c[0]*a;buf[i+4]=c[1]*a;buf[i+5]=c[2]*a;buf[i+6]=w*a};
+
+/* ── 시점 ── */
+let W=1,H=1,D=1,cx,cy,S,ry,rot=.5,vel=0,pitch=-.06,zoom=1,zoomT=1,g=0,time=0,dimW=0,last=0,drag=null,moved=0,hits=[];
+function layout(){
+  W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2);cv.width=W*D;cv.height=H*D;
+  const top=W<700?40:26,area=H-$('bar').offsetHeight-top;
+  S=Math.min(area/2.16,W*.5/.9);cx=W/2;cy=top+area*.5+S*.17;ry=top+area*.46;$('read').style.top=ry+'px';
+}
+addEventListener('resize',layout);const ro=new ResizeObserver(layout);ro.observe($('bar'));
+cv.onpointerdown=e=>{drag=[e.clientX,e.clientY];moved=0;cv.setPointerCapture(e.pointerId);cv.classList.add('drag')};
+cv.onpointermove=e=>{
+  if(drag){const dx=e.clientX-drag[0],dy=e.clientY-drag[1];moved+=Math.abs(dx)+Math.abs(dy);vel=dx*.0045;rot+=vel;pitch=clamp(pitch-dy*.002,-.5,.25);drag=[e.clientX,e.clientY];return}
+  if(e.pointerType==='touch')return;
+  const h=!focus?pickAt(e.clientX,e.clientY,4):null;hover=h?h[4]:null;cv.classList.toggle('over',!!h);
+  const t=$('tip');if(h){t.textContent=h[4].w.text;t.style.transform=`translate(${clamp(h[0]-t.offsetWidth/2,8,W-t.offsetWidth-8)}px,${Math.max(8,h[1]-24-t.offsetHeight)}px)`}t.classList.toggle('on',!!h);
+};
+const pickAt=(px,py,pad)=>{let b=null,bz=1e9;for(const h of hits){const q=Math.hypot(h[0]-px,h[1]-py);if(q<h[2]+pad&&q-h[3]*8<bz){bz=q-h[3]*8;b=h}}return b};
+cv.onpointerup=e=>{const tap=drag&&moved<8;drag=null;cv.classList.remove('drag');if(!tap)return;if(focus)return setFocus(null);const h=pickAt(e.clientX,e.clientY,e.pointerType==='touch'?14:4);hover=null;if(h){const o=h[4];$('tip').classList.remove('on');o.w.empty?openWrite(o.i):setFocus(o.w.id)}};
+cv.onpointercancel=()=>{drag=null;cv.classList.remove('drag')};
+cv.onpointerleave=()=>{hover=null;$('tip').classList.remove('on')};
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomT=clamp(zoomT*Math.exp(-e.deltaY*.0012),.75,2.6)},{passive:false});
+
+/* ── 폭죽 ── */
+const FIRE=[[1,.84,.52],[1,.56,.58],[1,.62,.82],[.56,.82,1],[.76,.66,1],[1,.94,.82],[.6,1,.78]];
+let sparks=[],rockets=[],flash=[0,0,0];
+function burst(X,Y,pow,c){
+  const kind=R()<.14?'ring':R()<.35?'willow':'peony',N=(small?90:170)*Math.min(1,pow+.2)|0,c2=R()<.4?FIRE[R()*7|0]:c,v0=Math.min(W,H)*.62*pow,tilt=R()*TAU;
+  if(sparks.length>1700)sparks.splice(0,sparks.length-1700);
+  for(let i=0;i<N;i++){
+    let a=R()*TAU,z=R()*2-1,q=Math.sqrt(1-z*z),v=v0*mix(.82,1,R()),vx=Math.cos(a)*q*v,vy=Math.sin(a)*q*v;
+    if(kind==='ring'){a=i/N*TAU;const u=Math.cos(a)*v0,w=Math.sin(a)*v0*.38;vx=u*Math.cos(tilt)-w*Math.sin(tilt);vy=u*Math.sin(tilt)+w*Math.cos(tilt)}
+    sparks.push({x:X,y:Y,vx,vy,t:0,l:(kind==='willow'?2.5:1.7)*mix(.7,1.1,R()),c:kind==='willow'?FIRE[0]:i%3?c:c2,z:mix(14,30,R())*(small?.75:1),k:R(),w:kind==='willow'?1:0});
+  }
+  if(!still)for(let i=0;i<3;i++)flash[i]=Math.min(1,flash[i]+c[i]*pow*.75);
+}
+const later=[];
+function celebrate(X,Y){ // 손이 만난 자리에서 한 번, 이어서 트리 뒤 하늘에서 여러 번
+  if(X!=null)burst(X,Y,.42,FIRE[5]);
+  const N=small?4:6,o=R()*N|0;
+  for(let i=0;i<N;i++){const j=(i*2+o)%N;later.push({t:X!=null?.08+i*.2:i*.2,x:W*((j+.5)/N+(R()-.5)*.12),y:H*mix(.1,.46,R()),c:FIRE[R()*7|0]})}
+}
+/* ── 눈: 흰 빛무리 ── */
+let snowOn=0,snowAmt=0,flakes=[],owe=0;
+const letSnow=s=>snowOn=Math.max(snowOn,time+s);
+$('boom').onclick=()=>celebrate();$('snow').onclick=()=>letSnow(6);
+
+const WARM=[1,.93,.8],WHITE=[.86,.93,1];
+function frame(now){
+  requestAnimationFrame(frame);if(!gl||gl.isContextLost())return;
+  const dt=Math.min(.05,(now-last)/1000||0);last=now;time+=dt;n=0;
+  g=still?+!intro:clamp(g+(intro?-dt/1.6:dt/3.1));dimW=mix(dimW,+(writing&&!intro),Math.min(1,dt*5));
+  if(!drag){rot+=vel+(still||focus?0:dt*.16);vel*=Math.pow(.05,dt)}
+  zoom+=(zoomT-zoom)*Math.min(1,dt*7);wave-=dt*1.5;
+  let F=0;for(const o of orbs)if(o.f>F)F=o.f;
+  const K=S*zoom,CAM=3.6,cp=Math.cos(pitch),sp=Math.sin(pitch),wide=Math.max(1,W/H*.9),dim=(1-F*.6)*(1-dimW*.5),idle=intro?.4:.5;
+  const sa=Math.sin(rot*1.5)*.8,sc=Math.cos(sa),ss=Math.sin(sa); // 별은 좌우로 크게 고개를 돌려 언제나 별로 읽힌다
+  hits=[];
+  const place=o=>{
+    const p=ease(clamp(g*1.55-o.d*.55)),q=1-p,a=(o.star?sa:rot)*p+(rot*.35+o.k)*q+q*p*3.2;
+    let px=o.p[0],py=o.p[1],pz=o.p[2];
+    const c=Math.cos(a),s=Math.sin(a),bx=mix(o.s[0],px,p),by=mix(o.s[1],py,p),bz=mix(o.s[2],pz,p);
+    const X=bx*c-bz*s,Z1=bx*s+bz*c;let Y=by*cp-Z1*sp,Z=by*sp+Z1*cp;
+    if(o.star){Y=mix(by*cp-Z1*sp,SY*cp+py-Z1*sp,p);Z=mix(Z,SY*sp+Z1,p)}
+    const m=CAM/Math.max(.9,CAM-Z);o.X=cx+X*K*m*mix(wide,1,p);o.Y=cy+Y*K*m;o.Z=Z;o.S=K*m;o.q=q;
+  };
+  for(const o of parts){
+    place(o);
+    if(o.star){ // 왼쪽 위 앞에서 오는 빛
+      const v=o.nv,X=v[0]*sc-v[2]*ss,Z=v[0]*ss+v[2]*sc,l=Math.max(0,X*-.62+v[1]*-.52+Z*.6),sh=Z<.02?0:.24+1*l*l+o.edge*.2,tw=still?1:.85+.15*Math.sin(time*(1+o.k*2)+o.k*50),w=clamp(sh*.8);
+      dot(o.X,o.Y,o.r*o.S*mix(1.25,2,o.q)+1.5,[1,mix(.72,.93,w),mix(.3,.52,w)],mix(o.b*sh*tw,o.b*.4*tw,o.q)*mix(1,dim,.6),.12+.35*w*o.edge);continue;
+    }
+    const tw=still?1:.72+.28*Math.sin(time*(1+o.k*2.6)+o.k*50),dep=clamp(.62+o.Z*.62,.2,1.15);
+    const wv=Math.max(0,1-Math.abs(o.p[1]-wave)*6);
+    dot(o.X,o.Y,o.r*o.S*mix(1.35,1.9,o.q)*(1+wv*.5)+2,o.c,mix(o.b*tw*dep*(1+wv*1.6),o.b*idle*tw,o.q)*dim,.08);
+  }
+  { // 별을 감싸는 은은한 번짐
+    const p=ease(clamp(g*1.6-.6)),m=CAM/(CAM-SY*sp),Y=cy+SY*cp*K*m;dot(cx,Y,SR*K*4.8,[1,.82,.46],.2*p*dim*(still?1:1+.12*Math.sin(time*1.7)),0);
+  }
+  const size=clamp(Math.sqrt(90/list.length),.5,1);
+  for(let i=0;i<list.length;i++){
+    const o=orbs[i];place(o);const isF=o.w.id===focus;
+    o.f=still?+isF:clamp(o.f+(isF?dt/.75:-dt/1.1));o.h=mix(o.h,+(hover===o||pend===i),Math.min(1,dt*10));
+    const tw=still?1:.8+.2*Math.sin(time*(.9+o.k)+o.k*40),dep=clamp(.68+o.Z*.6,.22,1.1);
+    let z=o.r*o.S*size*(1+o.h*.7)*(o.mine?1.3:1)*mix(1,1.7,o.q),X=o.X,Y=o.Y,a=mix(tw*dep*(1+o.h*.6)*((F&&!o.f)||(writing&&pend!==i)?dim:1)*(o.w.empty?.8:1.15),.6*tw,o.q);
+    if(o.f>0){
+      const f=ease(o.f);X=mix(X,cx,f);Y=mix(Y,ry,f)-Math.sin(f*Math.PI)*40;z=mix(z,Math.min(W*1.3,680),f);a=mix(a,.28,f);
+      if(!isF&&!still&&o.f>.05)sparks.push({x:X+(R()-.5)*8,y:Y+(R()-.5)*8,vx:(R()-.5)*30,vy:(R()-.5)*30,t:0,l:.8,c:o.c,z:mix(6,14,R()),k:R(),w:0});
+    }
+    dot(X,Y,z,o.c,a*mix(1.25,1,ease(o.f)),.4*(1-ease(o.f)*.6));
+    if(o.glow>0){dot(X,Y,z+(1-o.glow)*S*.9,WARM,o.glow*.9,.5);o.glow-=dt*.8}
+    if(o.q<.05)hits.push([o.X,o.Y,Math.max(7,z*.22),o.Z,o]);
+  }
+  // 폭죽: 지나온 자리를 짧게 끌며 떨어진다
+  for(let i=later.length;i--;)if((later[i].t-=dt)<=0){const b=later.splice(i,1)[0];burst(b.x,b.y,mix(.62,1,R()),b.c)}
+  const drg=Math.pow(.16,dt),G=H*.2;
+  sparks=sparks.filter(s=>(s.t+=dt)<s.l);
+  for(const s of sparks){
+    s.vx*=drg;s.vy=s.vy*drg+G*dt*(1+s.w*.4);s.x+=s.vx*dt;s.y+=s.vy*dt;
+    const u=s.t/s.l,fl=u>.55&&!still?.45+.55*Math.sin(time*38+s.k*60):1,a=(1-u*u)*fl*1.15,L=.035+s.w*.03;
+    dot(s.x,s.y,s.z,s.c,a,.9*(1-u));for(let j=1;j<4;j++)dot(s.x-s.vx*L*j,s.y-s.vy*L*j,s.z*(1-j*.18),s.c,a*(.5-j*.12),0);
+  }
+  for(let i=0;i<3;i++)flash[i]*=Math.pow(.03,dt);
+  // 눈
+  snowAmt+=((time<snowOn)-snowAmt)*Math.min(1,dt*2.2);owe+=snowAmt*dt*(small?55:110);
+  while(owe>1){owe--;const z=R()**2.2;flakes.push({x:R()*1.1-.05,y:-30,z:mix(14,84,z),v:mix(55,150,R()*.5+z*.5),k:R(),b:mix(.95,.38,z)})}
+  flakes=flakes.filter(f=>f.y<H+40);
+  for(const f of flakes){f.y+=f.v*dt;const X=f.x*W+Math.sin(time*(.5+f.k)+f.k*30)*(14+f.z*.5);dot(X,f.y,f.z,WHITE,f.b*(still?1:.85+.15*Math.sin(time*3+f.k*40))*clamp((H+30-f.y)/120),.6)}
+  // 인식된 손을 따라다니는 빛
+  for(const h of hands){h.a=mix(h.a,h.on,Math.min(1,dt*9));h.x=mix(h.x,h.tx,Math.min(1,dt*16));h.y=mix(h.y,h.ty,Math.min(1,dt*16));if(h.a>.02)dot(h.x,h.y,Math.min(W,H)*.2,WARM,h.a*.5,.35)}
+
+  gl.viewport(0,0,cv.width,cv.height);gl.disable(gl.BLEND);gl.useProgram(pBg);gl.bindBuffer(gl.ARRAY_BUFFER,bQ);gl.enableVertexAttribArray(0);gl.disableVertexAttribArray(1);
+  const la=gl.getAttribLocation(pBg,'a');gl.enableVertexAttribArray(la);gl.vertexAttribPointer(la,2,gl.FLOAT,false,0,0);
+  const live=stream&&vid.readyState>1;camA=mix(camA,+!!live,Math.min(1,dt*2));
+  gl.bindTexture(gl.TEXTURE_2D,tex);if(live)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,vid);
+  const cr=cover();gl.uniform2f(uB.k,cr[0],cr[1]);gl.uniform2f(uB.sz,W,H);gl.uniform4f(uB.tr,cx,cy-S*.15,S*.95,S*1.3);gl.uniform1f(uB.on,live?camA:0);gl.uniform3f(uB.fl,...flash);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.useProgram(pPt);gl.bindBuffer(gl.ARRAY_BUFFER,bP);gl.bufferSubData(gl.ARRAY_BUFFER,0,buf.subarray(0,n*7));
+  const a=gl.getAttribLocation(pPt,'a'),c=gl.getAttribLocation(pPt,'c');gl.enableVertexAttribArray(a);gl.enableVertexAttribArray(c);gl.vertexAttribPointer(a,3,gl.FLOAT,false,28,0);gl.vertexAttribPointer(c,4,gl.FLOAT,false,28,12);
+  gl.uniform2f(uP.sz,W,H);gl.uniform1f(uP.d,D);gl.drawArrays(gl.POINTS,0,n);
+}
+
+/* ── 카메라 ── */
+let stream=null,camA=0,tracker=null,loop=0;
+const hands=[0,1].map(()=>({x:0,y:0,tx:0,ty:0,a:0,on:0}));
+// 화면을 꽉 채우도록 잘라낸 비율 [가로, 세로]
+function cover(){const v=(vid.videoWidth||16)/(vid.videoHeight||9),s=W/H;return s>v?[1,v/s]:[s/v,1]}
+const camBtns=document.querySelectorAll('.cam'),label=t=>camBtns.forEach(b=>b.textContent=t),hint=t=>{$('hint').hidden=!t;$('hint').textContent=t||''};
+const SS='wish-tree-resume',mark=o=>{try{o?sessionStorage.setItem(SS,JSON.stringify(o)):sessionStorage.removeItem(SS)}catch(e){}};
+async function camOn(auto){
+  // 처음 허용하면 페이지가 새로 열리므로, 쓰던 내용과 화면을 기억해 둔다
+  if(!auto)mark({text:$('wish').value,intro});
+  label('카메라 여는 중');
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false})}
+  catch(e){stream=null;label('카메라 켜기');setTimeout(()=>mark(null),4000);toast(e&&e.name==='NotFoundError'?'연결된 카메라를 찾지 못했어요. 폭죽과 눈은 버튼으로 볼 수 있어요.':'카메라를 쓸 수 없어요. 폭죽과 눈은 버튼으로 볼 수 있어요.',5000);return}
+  mark(null);vid.srcObject=stream;stream.getVideoTracks()[0].onended=camOff;try{await vid.play()}catch(e){}
+  label('카메라 끄기');hint('손동작을 준비하고 있어요');
+  try{await loadHands();if(stream){hint('박수를 치거나 두 손을 모으면 폭죽, 한 손을 들면 눈이 내려요');track(++loop)}}
+  catch(e){hint('손동작을 인식할 수 없어요. 폭죽과 눈은 버튼으로 볼 수 있어요')}
+}
+function camOff(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;vid.srcObject=null;loop++;hands.forEach(h=>h.on=0);label('카메라 켜기');hint('')}
+camBtns.forEach(b=>b.onclick=()=>stream?camOff():camOn());
+
+/* ── 손 인식: 화면은 이 기기 안에서만 처리하고 어디에도 보내지 않는다 ── */
+const base=new URL('hand/',document.baseURI).href;
+async function loadHands(){
+  if(tracker)return tracker;
+  if(!window.Hands)await new Promise((ok,no)=>{const s=document.createElement('script');s.src=base+'hands.js';s.onload=ok;s.onerror=no;document.head.append(s)});
+  const t=new Hands({locateFile:f=>base+f});
+  t.setOptions({maxNumHands:2,modelComplexity:0,minDetectionConfidence:.55,minTrackingConfidence:.5});t.onResults(r=>gesture(r.multiHandLandmarks||[]));
+  await t.initialize();return tracker=t;
+}
+const shot=document.createElement('canvas'),sx=shot.getContext('2d');
+async function track(id){
+  while(id===loop&&stream){
+    const t0=performance.now();
+    if(!document.hidden&&vid.readyState>1){shot.width=480;shot.height=Math.round(480*vid.videoHeight/vid.videoWidth)||270;sx.drawImage(vid,0,0,shot.width,shot.height);try{await tracker.send({image:shot})}catch(e){hint('손동작 인식이 멈췄어요. 카메라를 껐다 켜주세요');return}}
+    await new Promise(r=>setTimeout(r,Math.max(12,55-(performance.now()-t0))));
+  }
+}
+/* 손동작 판정
+   모음: 두 손바닥 사이가 손 크기의 1.5배 안쪽. 박수 칠 때는 손이 겹쳐 하나로 보이므로,
+         가까워지던 두 손이 갑자기 하나나 없음이 되어도 모은 것으로 본다.
+   한 손: 한 손만 보이고 손끝이 손목보다 위에 있는 상태가 0.3초 이어질 때 */
+const G={near:-9,two:-9,join:false,joinAt:-9,fire:-9,one:-1,gap:9,x:0,y:0};
+function gesture(L){
+  const t=performance.now()/1000,as=(vid.videoWidth||16)/(vid.videoHeight||9),c=cover();
+  const P=L.slice(0,2).map(l=>{let x=0,y=0;for(const i of[0,5,9,13,17]){x+=l[i].x/5;y+=l[i].y/5}
+    return{x,y,s:Math.max(Math.hypot((l[0].x-l[9].x)*as,l[0].y-l[9].y),Math.hypot((l[5].x-l[17].x)*as,l[5].y-l[17].y)),up:l[12].y<l[0].y-.03&&l[9].y<l[0].y,X:((1-x-.5)/c[0]+.5)*W,Y:((y-.5)/c[1]+.5)*H}});
+  hands.forEach((h,i)=>{const p=P[i];if(p){if(!h.on&&h.a<.1){h.x=p.X;h.y=p.Y}h.tx=p.X;h.ty=p.Y}h.on=+!!p});
+  let joined=false;
+  if(P.length===2){
+    const gap=Math.hypot((P[0].x-P[1].x)*as,P[0].y-P[1].y)/((P[0].s+P[1].s)/2||1);
+    G.x=(P[0].X+P[1].X)/2;G.y=(P[0].Y+P[1].Y)/2;joined=gap<1.5;
+    if(gap<3.4&&gap<G.gap+.05)G.near=t;G.gap=gap;G.two=t;if(gap>2.1)G.join=false;
+  }else{
+    if(!G.join&&t-G.near<.4&&G.two===G.near)joined=true;          // 박수: 붙는 순간 한 손이 사라짐
+    else if(G.join&&P.length===1&&t-G.two<4)joined=true;          // 모은 채로 한 손처럼 보이는 동안
+    else if(!P.length&&t-G.joinAt>.5)G.join=false;
+    if(!P.length)G.gap=9;
+  }
+  if(intro)return; // 첫 화면에서는 손 위치만 비춘다
+  if(joined){
+    G.joinAt=t;const fresh=!G.join;G.join=true;
+    if(fresh?t-G.fire>.35:t-G.fire>1.5){G.fire=t;celebrate(G.x,G.y)} // 모으고 있으면 계속 터진다
+  }
+  if(P.length===1&&P[0].up&&!G.join&&t-G.two>.6){if(G.one<0)G.one=t;if(t-G.one>.3)letSnow(1)}else G.one=-1;
+}
+
+/* ── 시작 ── */
+sync();layout();
+let res=null;try{res=JSON.parse(sessionStorage.getItem(SS))}catch(e){}mark(null);
+const hot=window.claude&&claude.hot;
+const boot=d=>{
+  const cam=!!res||!!(d&&d.cam);d=res||d||{};if(d.text)$('wish').value=d.text;
+  if(d.intro===false){closeWrite();g=1;if(d.writing)openWrite()}fit();if(cam)camOn(true);
+};
+if(hot&&hot.snapshot)hot.snapshot(()=>({text:$('wish').value,writing,intro,cam:!!stream}));
+if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
